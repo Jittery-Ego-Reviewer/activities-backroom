@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <!-- 確保平板裝置不會縮放，提供原生遊戲體驗 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>奇幻空間詞語大探索</title>
+    <style>
+        :root {
+            --carpet-color: #e3d8ab; /* 經典 Liminal Space 地毯黃色 */
+            --wall-color: #d1c599;
+            --text-color: #4a4a4a;
+            --primary: #6c5ce7;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none; /* 防止文字被選取 */
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Comic Sans MS', 'Chalkboard SE', '微軟正黑體', sans-serif;
+            touch-action: none; /* 防止平板上的滑動手勢干擾 */
+        }
+
+        /* 選擇角色畫面 */
+        #start-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        h1 {
+            color: var(--text-color);
+            text-align: center;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .character-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 40px;
+        }
+
+        .char-btn {
+            font-size: 3rem;
+            background: white;
+            border: 3px solid transparent;
+            border-radius: 15px;
+            padding: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: transform 0.2s, border-color 0.2s;
+        }
+
+        .char-btn.selected {
+            border-color: var(--primary);
+            transform: scale(1.1);
+            background: #f0eeff;
+        }
+
+        #start-btn {
+            font-size: 1.5rem;
+            padding: 15px 40px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(108, 92, 231, 0.4);
+            display: none; /* 選擇角色後顯示 */
+        }
+
+        /* 遊戲容器 */
+        #game-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: none;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* 虛擬搖桿 UI */
+        #joystick-zone {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            width: 150px;
+            height: 150px;
+            background: rgba(255, 255, 255, 0.3);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            z-index: 10;
+        }
+
+        #joystick-knob {
+            position: absolute;
+            top: 50px;
+            left: 50px;
+            width: 50px;
+            height: 50px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            pointer-events: none;
+            transition: transform 0.05s linear;
+        }
+
+        /* 頂部進度條 */
+        #ui-bar {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.8);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: var(--text-color);
+            z-index: 10;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* 單詞彈出視窗 */
+        #word-modal {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 90%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            transform: scale(0.8);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal-content.show {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .villain-emoji {
+            font-size: 4rem;
+            margin-bottom: -15px;
+            animation: bounce 1s infinite alternate;
+        }
+
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-15px); }
+        }
+
+        #word-card {
+            background: #fff9c4;
+            border: 4px dashed #ffb74d;
+            border-radius: 15px;
+            padding: 40px 20px;
+            margin: 20px 0;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            transition: transform 0.1s;
+        }
+
+        #word-card:active {
+            transform: scale(0.95);
+        }
+
+        #word-text {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #333;
+            margin: 0;
+        }
+
+        #clue-text {
+            font-size: 1.5rem;
+            color: var(--primary);
+            margin-top: 15px;
+            font-weight: bold;
+            display: none; /* 初始隱藏，雙擊後顯示 */
+        }
+
+        .hint-msg {
+            font-size: 1rem;
+            color: #888;
+            margin-bottom: 20px;
+        }
+
+        #continue-btn {
+            font-size: 1.2rem;
+            padding: 10px 30px;
+            background-color: #4cd137;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(76, 209, 55, 0.4);
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- 啟動畫面：選擇角色 -->
+    <div id="start-screen">
+        <h1>🔍 奇幻空間探險 🔍<br><span style="font-size: 1.2rem; font-weight: normal;">請選擇你的探險家！</span></h1>
+        <div class="character-grid">
+            <div class="char-btn" data-char="🦍">🦍</div>
+            <div class="char-btn" data-char="🐕">🐕</div>
+            <div class="char-btn" data-char="🐈">🐈</div>
+            <div class="char-btn" data-char="🦓">🦓</div>
+            <div class="char-btn" data-char="🐿️">🐿️</div>
+            <div class="char-btn" data-char="🐞">🐞</div>
+            <div class="char-btn" data-char="🐌">🐌</div>
+        </div>
+        <button id="start-btn">開始探險！</button>
+    </div>
+
+    <!-- 遊戲主要容器 -->
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="ui-bar">探索中... 躲避搗蛋鬼！</div>
+        
+        <!-- 虛擬搖桿 -->
+        <div id="joystick-zone">
+            <div id="joystick-knob"></div>
+        </div>
+    </div>
+
+    <!-- 驚喜單詞彈窗 -->
+    <div id="word-modal">
+        <div class="modal-content" id="modal-content">
+            <div class="villain-emoji" id="villain-display">👻</div>
+            <h2 style="margin: 10px 0; color: var(--text-color);">發現了新詞語！</h2>
+            <div id="word-card">
+                <div id="word-text">單詞</div>
+                <div id="clue-text">提示</div>
+            </div>
+            <div class="hint-msg">💡 雙擊卡片查看提示</div>
+            <button id="continue-btn">繼續探索！</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 遊戲資料 ---
+        const wordList = [
+            {word: "花車巡遊", clue: "農曆新年"},
+            {word: "行年宵市場", clue: "農曆新年"},
+            {word: "行花市", clue: "農曆新年"},
+            {word: "大掃除", clue: "農曆新年"},
+            {word: "食團年飯", clue: "農曆新年"},
+            {word: "舞獅表演", clue: "農曆新年"},
+            {word: "煙花匯演", clue: "農曆新年 / 元旦"},
+            {word: "龍舟競賽", clue: "端午節"},
+            {word: "製作香囊", clue: "端午節"},
+            {word: "包粽子", clue: "端午節"},
+            {word: "去綵排會", clue: "中秋節"},
+            {word: "玩燈籠", clue: "中秋節"},
+            {word: "食月餅", clue: "中秋節"},
+            {word: "舞火龍", clue: "中秋節"},
+            {word: "飄色巡遊", clue: "佛誕（長洲太平清醮）"},
+            {word: "搶包山", clue: "佛誕（長洲太平清醮）"},
+            {word: "跨年倒數", clue: "元旦"}
+        ];
+
+        const villains = ["👻", "👽", "😈"];
+        let selectedCharacter = "🦍";
+
+        // --- 狀態變數 ---
+        let gameActive = false;
+        let lastTime = 0;
+        
+        let activeVillains = [];
+        let villainSpawnTimer = 0;
+        
+        // 玩家位置 (虛擬世界坐標)
+        let playerX = 0;
+        let playerY = 0;
+        const playerSpeed = 300; // 每秒移動像素
+        const tileSize = 200; // 每個區塊的大小 (定義為全域變數)
+        
+        // 搖桿輸入
+        let joyX = 0; 
+        let joyY = 0;
+        let isDragging = false;
+
+        // --- DOM 元素 ---
+        const startScreen = document.getElementById('start-screen');
+        const startBtn = document.getElementById('start-btn');
+        const charBtns = document.querySelectorAll('.char-btn');
+        
+        const gameContainer = document.getElementById('game-container');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const timeLeftDisplay = document.getElementById('time-left');
+        
+        const joystickZone = document.getElementById('joystick-zone');
+        const joystickKnob = document.getElementById('joystick-knob');
+        
+        const wordModal = document.getElementById('word-modal');
+        const modalContent = document.getElementById('modal-content');
+        const wordCard = document.getElementById('word-card');
+        const wordText = document.getElementById('word-text');
+        const clueText = document.getElementById('clue-text');
+        const villainDisplay = document.getElementById('villain-display');
+        const continueBtn = document.getElementById('continue-btn');
+
+        // --- 初始化角色選擇 ---
+        charBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                charBtns.forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedCharacter = btn.dataset.char;
+                startBtn.style.display = 'block';
+            });
+        });
+
+        startBtn.addEventListener('click', () => {
+            startScreen.style.display = 'none';
+            gameContainer.style.display = 'block';
+            resizeCanvas();
+            startGame();
+        });
+
+        // --- Canvas 響應式設定 ---
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- 虛擬搖桿邏輯 ---
+        const joyZoneRect = () => joystickZone.getBoundingClientRect();
+        const maxJoyRadius = 50; // 搖桿最大移動距離
+
+        function handleJoystickStart(e) {
+            isDragging = true;
+            handleJoystickMove(e);
+        }
+
+        function handleJoystickMove(e) {
+            if (!isDragging) return;
+            // 支援滑鼠和觸控
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            const rect = joyZoneRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            // 限制搖桿範圍
+            if (distance > maxJoyRadius) {
+                dx = (dx / distance) * maxJoyRadius;
+                dy = (dy / distance) * maxJoyRadius;
+            }
+
+            joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            
+            // 標準化方向 (-1 到 1)
+            joyX = dx / maxJoyRadius;
+            joyY = dy / maxJoyRadius;
+        }
+
+        function handleJoystickEnd() {
+            isDragging = false;
+            joyX = 0;
+            joyY = 0;
+            joystickKnob.style.transform = `translate(0px, 0px)`;
+        }
+
+        // 綁定搖桿事件
+        joystickZone.addEventListener('mousedown', handleJoystickStart);
+        document.addEventListener('mousemove', handleJoystickMove);
+        document.addEventListener('mouseup', handleJoystickEnd);
+        
+        joystickZone.addEventListener('touchstart', handleJoystickStart, {passive: false});
+        document.addEventListener('touchmove', handleJoystickMove, {passive: false});
+        document.addEventListener('touchend', handleJoystickEnd);
+
+        // --- 遊戲邏輯 ---
+        function startGame() {
+            gameActive = true;
+            activeVillains = [];
+            villainSpawnTimer = 0;
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function triggerEncounter(villainEmoji) {
+            gameActive = false; // 暫停遊戲移動
+            
+            // 隨機選擇單詞
+            const randomWord = wordList[Math.floor(Math.random() * wordList.length)];
+
+            // 更新 UI
+            villainDisplay.innerText = villainEmoji;
+            wordText.innerText = randomWord.word;
+            clueText.innerText = "提示：" + randomWord.clue;
+            clueText.style.display = 'none'; // 隱藏提示
+
+            // 顯示彈窗
+            wordModal.style.display = 'flex';
+            // 強制重繪以觸發動畫
+            setTimeout(() => {
+                modalContent.classList.add('show');
+            }, 10);
+        }
+
+        // --- 雙擊詞語卡邏輯 ---
+        let lastTapTime = 0;
+        wordCard.addEventListener('pointerup', (e) => {
+            const currentTime = new Date().getTime();
+            const tapLength = currentTime - lastTapTime;
+            
+            if (tapLength < 400 && tapLength > 0) {
+                // 觸發雙擊！
+                clueText.style.display = 'block';
+                e.preventDefault();
+            }
+            lastTapTime = currentTime;
+        });
+
+        continueBtn.addEventListener('click', () => {
+            modalContent.classList.remove('show');
+            setTimeout(() => {
+                wordModal.style.display = 'none';
+                gameActive = true;
+                lastTime = performance.now();
+                requestAnimationFrame(gameLoop);
+            }, 300);
+        });
+
+        // --- 繪製閾限空間 (Liminal Space Map) ---
+        // 使用偽隨機演算法，讓特定座標的牆壁永遠存在，產生無盡迷宮感
+        function pseudoRandom(x, y) {
+            let n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453123;
+            return n - Math.floor(n);
+        }
+
+        // 判斷該座標是否有牆壁
+        function isWall(col, row) {
+            return pseudoRandom(col, row) < 0.15 && (col !== 0 || row !== 0);
+        }
+
+        // 檢查給定座標 (px, py) 是否與牆壁碰撞
+        function collidesWithWall(px, py) {
+            const size = 25; // 角色碰撞半徑
+            const minCol = Math.floor((px - size) / tileSize);
+            const maxCol = Math.floor((px + size) / tileSize);
+            const minRow = Math.floor((py - size) / tileSize);
+            const maxRow = Math.floor((py + size) / tileSize);
+
+            for (let c = minCol; c <= maxCol; c++) {
+                for (let r = minRow; r <= maxRow; r++) {
+                    if (isWall(c, r)) {
+                        // 牆壁的實際邊界 (包含 20px 內縮)
+                        const wallLeft = c * tileSize + 20;
+                        const wallRight = c * tileSize + tileSize - 20;
+                        const wallTop = r * tileSize + 20;
+                        const wallBottom = r * tileSize + tileSize - 20;
+
+                        // AABB 碰撞檢測
+                        if (px + size > wallLeft && px - size < wallRight &&
+                            py + size > wallTop && py - size < wallBottom) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function drawWorld() {
+            // 背景地毯
+            ctx.fillStyle = '#e3d8ab';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 計算目前可見網格範圍
+            const startCol = Math.floor((playerX - canvas.width / 2) / tileSize);
+            const endCol = startCol + Math.ceil(canvas.width / tileSize) + 1;
+            const startRow = Math.floor((playerY - canvas.height / 2) / tileSize);
+            const endRow = startRow + Math.ceil(canvas.height / tileSize) + 1;
+
+            // 攝影機偏移量，將玩家保持在正中央
+            const offsetX = canvas.width / 2 - playerX;
+            const offsetY = canvas.height / 2 - playerY;
+
+            ctx.lineWidth = 2;
+
+            for (let col = startCol; col <= endCol; col++) {
+                for (let row = startRow; row <= endRow; row++) {
+                    const screenX = col * tileSize + offsetX;
+                    const screenY = row * tileSize + offsetY;
+                    
+                    // 畫地磚格線 (輕微)
+                    ctx.strokeStyle = 'rgba(200, 190, 150, 0.5)';
+                    ctx.strokeRect(screenX, screenY, tileSize, tileSize);
+
+                    // 利用獨立函數判斷是否為牆壁
+                    if (isWall(col, row)) {
+                        // 畫柱子
+                        ctx.fillStyle = '#d1c599'; // 牆壁顏色
+                        ctx.fillRect(screenX + 20, screenY + 20, tileSize - 40, tileSize - 40);
+                        
+                        // 柱子的立體陰影
+                        ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                        ctx.fillRect(screenX + 20, screenY + tileSize - 20, tileSize - 40, 10);
+                        ctx.fillRect(screenX + tileSize - 20, screenY + 20, 10, tileSize - 40);
+                    }
+                }
+            }
+        }
+
+        function drawPlayer() {
+            // 確保玩家完全不透明
+            ctx.globalAlpha = 1.0;
+
+            ctx.font = '60px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            // 加入白色的文字描邊，讓 Emoji 的內部透明隙縫不會透出背景線條
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = '#ffffff';
+            ctx.strokeText(selectedCharacter, canvas.width / 2, canvas.height / 2);
+            
+            // 玩家永遠在畫面正中央
+            ctx.fillText(selectedCharacter, canvas.width / 2, canvas.height / 2);
+        }
+
+        function spawnVillain() {
+            // 在畫面外圍隨機生成
+            const angle = Math.random() * Math.PI * 2;
+            const distance = Math.max(canvas.width, canvas.height) * 0.7; // 剛好在畫面外
+            const vx = playerX + Math.cos(angle) * distance;
+            const vy = playerY + Math.sin(angle) * distance;
+            const emoji = villains[Math.floor(Math.random() * villains.length)];
+            
+            activeVillains.push({
+                x: vx,
+                y: vy,
+                emoji: emoji,
+                state: 'idle',
+                speed: 320 // 略快於玩家的 300，確保能追上增加刺激感
+            });
+        }
+
+        function updateAndDrawVillains(deltaTime) {
+            const offsetX = canvas.width / 2 - playerX;
+            const offsetY = canvas.height / 2 - playerY;
+            const catchDistance = 50; // 碰撞判定距離
+            // 定義「在同一個畫面內」的視野距離
+            const visionRadius = Math.max(canvas.width, canvas.height) / 1.2; 
+
+            for (let i = activeVillains.length - 1; i >= 0; i--) {
+                let v = activeVillains[i];
+                
+                // 計算與玩家的距離
+                let dx = playerX - v.x;
+                let dy = playerY - v.y;
+                let dist = Math.sqrt(dx * dx + dy * dy);
+
+                // 只要進入畫面範圍內，就開始追逐
+                if (dist < visionRadius) {
+                    v.state = 'chasing';
+                }
+
+                // 追逐邏輯：向玩家移動
+                if (v.state === 'chasing' && dist > 0) {
+                    v.x += (dx / dist) * v.speed * deltaTime;
+                    v.y += (dy / dist) * v.speed * deltaTime;
+                }
+
+                // 碰撞檢測：碰到玩家
+                if (dist < catchDistance) {
+                    let caughtEmoji = v.emoji;
+                    activeVillains.splice(i, 1); // 移除這個搗蛋鬼
+                    triggerEncounter(caughtEmoji);
+                    return; // 遊戲將會暫停，結束此迴圈
+                }
+
+                // 繪製搗蛋鬼
+                let screenX = v.x + offsetX;
+                let screenY = v.y + offsetY;
+                
+                ctx.globalAlpha = 1.0;
+
+                ctx.font = '60px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // 搗蛋鬼也加上白色描邊防止透視
+                ctx.lineWidth = 6;
+                ctx.strokeStyle = '#ffffff';
+                ctx.strokeText(v.emoji, screenX, screenY);
+                
+                ctx.fillText(v.emoji, screenX, screenY);
+            }
+        }
+
+        // --- 主遊戲迴圈 ---
+        function gameLoop(timestamp) {
+            if (!gameActive) return;
+
+            const deltaTime = (timestamp - lastTime) / 1000; // 轉換為秒
+            lastTime = timestamp;
+
+            // 更新玩家位置，並加入碰撞判斷
+            if (joyX !== 0 || joyY !== 0) {
+                let nextX = playerX + joyX * playerSpeed * deltaTime;
+                let nextY = playerY + joyY * playerSpeed * deltaTime;
+
+                // 分別檢查 X 和 Y 軸，讓玩家碰到牆壁時可以順著牆壁滑動，不會死死卡住
+                if (!collidesWithWall(nextX, playerY)) {
+                    playerX = nextX;
+                }
+                if (!collidesWithWall(playerX, nextY)) {
+                    playerY = nextY;
+                }
+            }
+
+            // 生成搗蛋鬼計時
+            villainSpawnTimer += deltaTime;
+            if (villainSpawnTimer > 4) { // 每 4 秒在畫面外生成一隻
+                spawnVillain();
+                villainSpawnTimer = 0;
+            }
+            
+            // 限制搗蛋鬼總數，避免過多
+            if (activeVillains.length > 5) {
+                activeVillains.shift();
+            }
+
+            // 渲染畫面
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawWorld();
+            
+            // 更新與繪製搗蛋鬼，並檢查碰撞
+            updateAndDrawVillains(deltaTime);
+
+            if (gameActive) { // 確保沒有在觸發碰撞後繼續畫玩家 (防止覆蓋 UI)
+                drawPlayer();
+                requestAnimationFrame(gameLoop);
+            }
+        }
+    </script>
+</body>
+</html>
